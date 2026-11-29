@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JESUS TRANSLATOR</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #101323;
+      color: white;
+      padding: 20px;
+    }
+    .container {
+      max-width: 650px;
+      margin: 40px auto;
+      background: #1c2238;
+      padding: 25px;
+      border-radius: 18px;
+    }
+    h1 { text-align: center; color: #c4a7ff; }
+    p { color: #c4c9d8; text-align: center; }
+    button, input {
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border-radius: 9px;
+      border: none;
+      font-size: 15px;
+    }
+    input { background: #303951; color: white; }
+    button {
+      background: #7956e8;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #6241c7; }
+    .option {
+      background: #252e49;
+      padding: 18px;
+      margin-top: 18px;
+      border-radius: 12px;
+    }
+    .output {
+      background: #153d35;
+      padding: 16px;
+      border-radius: 10px;
+      margin-top: 20px;
+    }
+    .hidden { display: none; }
+    small { color: #b9c3d8; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <h1>✝ JESUS TRANSLATOR</h1>
+  <p>Understand Every Video in Modern Tamil</p>
+
+  <div class="option">
+    <h3>📁 Upload Video</h3>
+    <input type="file" id="videoFile"
+      accept="video/*">
+    <small>Select a video from your device.</small>
+  </div>
+
+  <div class="option">
+    <h3>🔗 Paste Video Link</h3>
+    <input type="url" id="videoLink"
+      placeholder="Paste your video URL here">
+  </div>
+
+  <div class="option">
+    <h3>🌍 Original Language</h3>
+    <p>Automatic Language Detection</p>
+
+    <h3>🎯 Translate Into</h3>
+    <input type="text" value="Tamil - Modern Tamil" disabled>
+  </div>
+
+  <div class="option">
+    <h3>🎙 Translation Output</h3>
+    <p>✓ Modern Tamil AI Voice</p>
+    <p>✓ Modern Tamil Subtitles</p>
+    <p>✓ Online Video Playback</p>
+    <p>✓ Download Translated Video</p>
+  </div>
+
+  <button onclick="startTranslation()">
+    Translate Video
+  </button>
+
+  <div id="message" class="output hidden"></div>
+
+</div>
+
+<script>
+function startTranslation() {
+  const file = document.getElementById("videoFile").files[0];
+  const link = document.getElementById("videoLink").value.trim();
+  const message = document.getElementById("message");
+
+  if (!file && !link) {
+    alert("Please upload a video or paste a video link.");
+    return;
+  }
+
+  if (file && link) {
+    alert("Please choose only one input option.");
+    return;
+  }
+
+  message.classList.remove("hidden");
+  message.innerText =
+    "Input received! AI translation backend will be connected in the next steps.";
+}
+</script>
+
+</body>
+</html>
