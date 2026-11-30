@@ -1,0 +1,25 @@
+name = "jesus-translator-api"
+main = "index.js"
+compatibility_date = "2026-11-30"
+
+[vars]
+# Set PIPELINE_URL and WORKER_HOST as Worker variables after deploying.
+# Set PIPELINE_TOKEN as a secret. Never put provider keys in frontend files.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jesus-translator-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "VIDEOS"
+bucket_name = "jesus-translator-videos"
+
+[[queues.producers]]
+binding = "JOBS"
+queue = "jesus-translator-jobs"
+
+[[queues.consumers]]
+queue = "jesus-translator-jobs"
+max_batch_size = 1
+max_retries = 2
