@@ -1,38 +1,31 @@
-/*
- * JESUS TRANSLATOR frontend
- * Deploy worker/ first, then paste its HTTPS URL below.
- */
-const API_BASE_URL = ""; // Example: https://jesus-translator-api.your-subdomain.workers.dev
-const MAX_DURATION_SECONDS = 60 * 60;
-const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
-
+/* JESUS TRANSLATOR — browser-only English to Modern Tamil mode.
+   No Cloudflare Worker, database, storage bucket, or API key is required.
+   The English transcript must be pasted manually; browser APIs cannot reliably
+   transcribe the audio track of an uploaded video. */
 const fileInput = document.getElementById("videoFile");
-const videoLink = document.getElementById("videoLink");
 const fileCard = document.getElementById("fileCard");
 const fileName = document.getElementById("fileName");
 const fileMeta = document.getElementById("fileMeta");
-const translateBtn = document.getElementById("translateBtn");
-const progressPanel = document.getElementById("progressPanel");
-const errorPanel = document.getElementById("errorPanel");
 const dropzone = document.getElementById("dropzone");
-
+const englishText = document.getElementById("englishText");
+const tamilText = document.getElementById("tamilText");
+const translateBtn = document.getElementById("translateBtn");
+const errorPanel = document.getElementById("errorPanel");
+const resultPanel = document.getElementById("resultPanel");
 let selectedFile = null;
-let pollTimer = null;
+let translatedText = "";
 
-function formatSize(bytes) {
-  const units = ["B", "KB", "MB", "GB"];
-  let value = bytes, index = 0;
-  while (value >= 1024 && index < units.length - 1) { value /= 1024; index++; }
-  return value.toFixed(index ? 1 : 0) + " " + units[index];
-}
 function showError(message) {
   errorPanel.textContent = message;
   errorPanel.classList.remove("hidden");
-  progressPanel.classList.add("hidden");
 }
 function clearError() {
-  errorPanel.classList.add("hidden");
   errorPanel.textContent = "";
+  errorPanel.classList.add("hidden");
+}
+function formatSize(bytes) {
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 function setFile(file) {
   clearError();
@@ -43,104 +36,115 @@ function setFile(file) {
     return;
   }
   if (!selectedFile.type.startsWith("video/")) {
-    selectedFile = null; fileInput.value = "";
-    showError("Please choose a valid video file."); return;
-  }
-  if (selectedFile.size > MAX_UPLOAD_BYTES) {
-    selectedFile = null; fileInput.value = "";
-    showError("This starter backend accepts files up to 100 MB. Larger one-hour videos require multipart direct-to-R2 uploads."); return;
+    selectedFile = null;
+    fileInput.value = "";
+    showError("Please select a video file.");
+    return;
   }
   fileName.textContent = selectedFile.name;
-  fileMeta.textContent = formatSize(selectedFile.size) + " · Checking duration…";
+  fileMeta.textContent = formatSize(selectedFile.size) + " · Video selected (not uploaded)";
   fileCard.classList.remove("hidden");
-  videoLink.value = "";
-  const probe = document.createElement("video");
-  probe.preload = "metadata";
-  probe.onloadedmetadata = () => {
-    URL.revokeObjectURL(probe.src);
-    if (Number.isFinite(probe.duration) && probe.duration > MAX_DURATION_SECONDS) {
-      showError("Videos longer than 1 hour are not supported.");
-      setFile(null); return;
-    }
-    fileMeta.textContent = formatSize(selectedFile.size) + " · " +
-      (Number.isFinite(probe.duration) ? Math.floor(probe.duration / 60) + " min " + Math.floor(probe.duration % 60) + " sec" : "Duration unavailable");
-  };
-  probe.onerror = () => { fileMeta.textContent = formatSize(selectedFile.size); };
-  probe.src = URL.createObjectURL(selectedFile);
 }
 fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
 document.getElementById("removeFile").addEventListener("click", () => setFile(null));
-videoLink.addEventListener("input", () => { if (videoLink.value.trim()) setFile(null); clearError(); });
-["dragenter", "dragover"].forEach(type => dropzone.addEventListener(type, e => { e.preventDefault(); dropzone.classList.add("dragover"); }));
-["dragleave", "drop"].forEach(type => dropzone.addEventListener(type, e => { e.preventDefault(); dropzone.classList.remove("dragover"); }));
-dropzone.addEventListener("drop", e => { const file = e.dataTransfer.files && e.dataTransfer.files[0]; if (file) setFile(file); });
+["dragenter", "dragover"].forEach(type => dropzone.addEventListener(type, e => {
+  e.preventDefault(); dropzone.classList.add("dragover");
+}));
+["dragleave", "drop"].forEach(type => dropzone.addEventListener(type, e => {
+  e.preventDefault(); dropzone.classList.remove("dragover");
+}));
+dropzone.addEventListener("drop", e => {
+  const file = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (file) setFile(file);
+});
 
-function updateProgress(progress, message, title) {
-  const p = Math.max(0, Math.min(100, Number(progress) || 0));
-  document.getElementById("progressBar").style.width = p + "%";
-  document.getElementById("progressPercent").textContent = Math.round(p) + "%";
-  document.getElementById("statusMessage").textContent = message || "Processing your video.";
-  if (title) document.getElementById("statusTitle").textContent = title;
-}
-async function api(path, options = {}) {
-  const response = await fetch(API_BASE_URL + path, options);
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Translation server error (" + response.status + ").");
-  return data;
-}
-async function pollJob(jobId) {
-  try {
-    const data = await api("/api/jobs/" + encodeURIComponent(jobId));
-    updateProgress(data.progress, data.message, data.status === "completed" ? "Your Tamil video is ready" : "Translating your video…");
-    if (data.status === "completed") {
-      clearInterval(pollTimer); translateBtn.disabled = false;
-      if (data.downloadUrl) { const a = document.getElementById("downloadLink"); a.href = data.downloadUrl; a.classList.remove("hidden"); }
-      if (data.subtitleUrl) { const a = document.getElementById("subtitleLink"); a.href = data.subtitleUrl; a.classList.remove("hidden"); }
-    } else if (data.status === "failed") {
-      clearInterval(pollTimer); translateBtn.disabled = false;
-      showError(data.error || data.message || "Translation job failed.");
-    }
-  } catch (error) {
-    clearInterval(pollTimer); translateBtn.disabled = false; showError(error.message);
+async function translateChunk(text) {
+  const url = "https://api.mymemory.translated.net/get?q=" +
+    encodeURIComponent(text) + "&langpair=en|ta";
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Translation service is temporarily unavailable. Try again later.");
+  const data = await response.json();
+  if (!data.responseData || !data.responseData.translatedText) {
+    throw new Error("The translation service did not return a translation.");
   }
+  return data.responseData.translatedText;
 }
-async function startTranslation() {
+async function translateEnglishToTamil(input) {
+  // Split into sentence-sized chunks below the public service's per-request limit.
+  const sentences = input.match(/[^.!?]+[.!?]*\s*/g) || [input];
+  const chunks = [];
+  let current = "";
+  for (const sentence of sentences) {
+    if ((current + sentence).length > 450 && current) {
+      chunks.push(current.trim()); current = "";
+    }
+    current += sentence;
+  }
+  if (current.trim()) chunks.push(current.trim());
+  const output = [];
+  for (let i = 0; i < chunks.length; i++) {
+    translateBtn.innerHTML = "Translating " + (i + 1) + " / " + chunks.length + "…";
+    output.push(await translateChunk(chunks[i]));
+  }
+  return output.join(" ");
+}
+translateBtn.addEventListener("click", async () => {
   clearError();
-  if (!API_BASE_URL) { showError("Backend URL is not configured. Deploy the Cloudflare Worker and set API_BASE_URL in script.js first."); return; }
-  if (!selectedFile) {
-    showError(videoLink.value.trim()
-      ? "This backend starter currently supports uploaded video files only. Direct-link importing will be added with the secure media pipeline."
-      : "Please upload a video first.");
+  const input = englishText.value.trim();
+  if (!input) {
+    showError("முதலில் English transcript-ஐ இங்கே paste செய்யவும்.");
+    englishText.focus();
     return;
   }
   translateBtn.disabled = true;
-  progressPanel.classList.remove("hidden");
-  document.getElementById("downloadLink").classList.add("hidden");
-  document.getElementById("subtitleLink").classList.add("hidden");
-  updateProgress(2, "Creating a secure upload session.", "Preparing upload…");
+  translateBtn.textContent = "Translating…";
   try {
-    const session = await api("/api/uploads", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ filename: selectedFile.name, contentType: selectedFile.type, size: selectedFile.size })
-    });
-    updateProgress(15, "Uploading your video to private storage.", "Uploading video…");
-    const uploadResponse = await fetch(API_BASE_URL + session.uploadPath, {
-      method: "PUT", headers: { "x-upload-token": session.uploadToken, "content-type": selectedFile.type },
-      body: selectedFile
-    });
-    const uploaded = await uploadResponse.json().catch(() => ({}));
-    if (!uploadResponse.ok) throw new Error(uploaded.error || "Video upload failed.");
-    updateProgress(35, "Video uploaded. Creating the translation job.", "Queueing translation…");
-    const job = await api("/api/jobs", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ uploadId: session.uploadId })
-    });
-    updateProgress(40, job.message, "Translation queued…");
-    pollTimer = setInterval(() => pollJob(job.jobId), 5000);
-    await pollJob(job.jobId);
+    translatedText = await translateEnglishToTamil(input);
+    tamilText.value = translatedText;
+    resultPanel.classList.remove("hidden");
+    document.getElementById("voiceNote").textContent =
+      "Translation is machine-generated. Please review names, technical terms, and sentence meaning.";
   } catch (error) {
+    showError(error.message || "Translation failed. Please try again.");
+  } finally {
     translateBtn.disabled = false;
-    showError(error.message || "Unable to start translation.");
+    translateBtn.innerHTML = "<span>✦</span> Translate into Modern Tamil";
   }
-}
-translateBtn.addEventListener("click", startTranslation);
+});
+
+document.getElementById("speakBtn").addEventListener("click", () => {
+  clearError();
+  if (!translatedText) return showError("Translate the English text first.");
+  if (!("speechSynthesis" in window)) return showError("Tamil voice playback is not supported in this browser.");
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(translatedText);
+  utterance.lang = "ta-IN";
+  utterance.rate = 0.92;
+  const voices = window.speechSynthesis.getVoices();
+  const tamilVoice = voices.find(v => v.lang.toLowerCase().startsWith("ta"));
+  if (tamilVoice) utterance.voice = tamilVoice;
+  window.speechSynthesis.speak(utterance);
+});
+document.getElementById("stopBtn").addEventListener("click", () => {
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+});
+document.getElementById("srtBtn").addEventListener("click", () => {
+  if (!translatedText) return showError("Translate the English text first.");
+  const sentences = translatedText.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const blocks = sentences.map((sentence, index) => {
+    const start = index * 5;
+    const end = start + 5;
+    const stamp = seconds => {
+      const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
+      const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
+      const s = String(seconds % 60).padStart(2, "0");
+      return h + ":" + m + ":" + s + ",000";
+    };
+    return (index + 1) + "\n" + stamp(start) + " --> " + stamp(end) + "\n" + sentence;
+  });
+  const blob = new Blob([blocks.join("\n\n")], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "jesus-translator-tamil.srt"; a.click();
+  URL.revokeObjectURL(url);
+});
