@@ -2,72 +2,43 @@
 
 English video → **Modern Tamil only**.
 
-## Current status
+## Project status
 
-The repository contains a responsive frontend for selecting a video or entering a direct video-file URL, choosing the fixed English-to-Modern-Tamil workflow, and displaying job progress and download links.
+- The GitHub Pages frontend is built.
+- A Cloudflare Worker API starter has been added under `worker/`.
+- The frontend now uses the Worker's upload-session and job-status API.
+- **Actual AI dubbing is not active yet.** A separate media pipeline must be connected for transcription, Modern Tamil translation, Tamil voice generation, background-audio handling, subtitle creation, and MP4 rendering.
 
-**The AI translation backend is not connected yet.** The current frontend does not transcribe, translate, generate speech, or render a dubbed MP4. It deliberately reports that the backend is not connected instead of pretending that a video was translated.
+Do not enter provider API keys in frontend files or commit them to GitHub.
 
-## Target workflow
+## Cloudflare setup
 
-1. Accept an uploaded video or an authorized direct video URL.
-2. Extract English speech and create a timestamped transcript.
-3. Translate the transcript into natural, conversational Modern Tamil.
-4. Generate Tamil speech from the translated segments.
-5. Replace the original spoken voice with Tamil voice and retain background audio where technically possible.
-6. Create Tamil subtitles and render an MP4 for download.
-7. Process long videos in smaller segments and combine the completed segments.
+Read the full guide in [worker/README.md](worker/README.md). In summary:
 
-The website targets videos up to 1 hour, but actual file size, duration, processing time, and cost depend on the storage, speech, translation, voice, and rendering services connected to the backend. Unlimited free one-hour processing cannot be promised.
+1. Create a Cloudflare D1 database named `jesus-translator-db`.
+2. Create an R2 bucket named `jesus-translator-videos`.
+3. Create a Cloudflare Queue named `jesus-translator-jobs`.
+4. Run `worker/schema.sql` against D1.
+5. Put the actual D1 database ID in `worker/wrangler.toml`.
+6. Deploy the Worker from the `worker` directory with Wrangler.
+7. Set the deployed Worker URL in `API_BASE_URL` near the top of `script.js`, then commit that change.
 
-## Backend API contract expected by the frontend
+The starter upload endpoint currently caps each file at 100 MB. It is not yet suitable for every one-hour video; multipart direct-to-R2 upload and resumable uploads are required for larger files.
 
-Set `API_BASE_URL` near the top of `script.js` to the deployed backend URL (without a trailing slash).
+## AI media pipeline still required
 
-### Create a job
+Configure `PIPELINE_URL` and the `PIPELINE_TOKEN` Worker secret only after deploying a trusted media-processing service. That service must:
+- read the uploaded source video from private R2 storage;
+- split long audio/video into supported chunks;
+- transcribe English speech with timestamps;
+- translate it into natural, conversational Modern Tamil;
+- synthesize Tamil speech and align it to the segments;
+- separate or preserve background audio where possible;
+- render a dubbed MP4 and Tamil SRT/VTT subtitles;
+- upload output files to storage and call the Worker completion callback.
 
-`POST /api/jobs` as `multipart/form-data`:
+A Cloudflare Worker alone does not perform these media tasks. Free tiers and provider limits may not support unlimited one-hour processing. Add authentication, per-user quotas, cost controls, file cleanup, and strict CORS before public launch.
 
-- `video`: uploaded video file, OR
-- `videoUrl`: direct video-file URL
-- `sourceLanguage=en`
-- `targetLanguage=ta-IN`
-- `style=modern-tamil`
-- `voiceOnly=true`
+## Local development
 
-Expected JSON response:
-
-```json
-{ "jobId": "job_123", "status": "queued", "message": "Your video is queued." }
-```
-
-### Check job status
-
-`GET /api/jobs/{jobId}`
-
-Expected JSON response:
-
-```json
-{
-  "status": "processing",
-  "progress": 42,
-  "message": "Generating Tamil voice…",
-  "downloadUrl": null,
-  "subtitleUrl": null
-}
-```
-
-When complete, return `status: "completed"`, `progress: 100`, and a downloadable `downloadUrl`. A `subtitleUrl` is recommended. On failure, return `status: "failed"` and an `error` message.
-
-## Backend requirements before public launch
-
-- Use object storage and resumable/multipart uploads for large videos; do not rely on a small serverless request-body limit for one-hour uploads.
-- Use a background job queue and segment the audio/video to respect provider limits.
-- Keep provider API keys on the server as secrets. Never put API keys in `index.html` or `script.js`.
-- Validate file type, duration, ownership/permission to process linked videos, and job access.
-- Add job cleanup, rate limits, cost controls, and clear user-facing errors.
-- Preserve original background audio only where the source mix permits separation of speech and music.
-
-## Deploy frontend
-
-This is a static site and can be hosted on GitHub Pages. The AI translation backend must be deployed separately and its URL set in `script.js`.
+Install Wrangler, log in to Cloudflare, then follow the commands and bindings in [worker/README.md](worker/README.md).
