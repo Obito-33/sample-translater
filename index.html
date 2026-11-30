@@ -1,56 +1,80 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JESUS TRANSLATOR</title>
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Translate English videos into natural, modern Tamil with Tamil voice dubbing and subtitles.">
+  <title>JESUS TRANSLATOR | English to Modern Tamil</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="./"><span class="cross">✝</span><span>JESUS <b>TRANSLATOR</b></span></a>
+      <span class="language-pill"><span class="dot"></span> ENGLISH → TAMIL</span>
+    </header>
 
-<div class="container">
+    <section class="hero">
+      <div class="eyebrow">YOUR VIDEO. YOUR LANGUAGE.</div>
+      <h1>Understand every video<br><span>in Modern Tamil.</span></h1>
+      <p class="intro">Turn English videos into natural, easy-to-understand Tamil with AI voice dubbing and subtitles.</p>
+    </section>
 
-  <h1>✝ JESUS TRANSLATOR</h1>
-  <p>Understand Every Video in Modern Tamil</p>
+    <section class="workspace" aria-label="Video translation">
+      <div class="section-heading">
+        <div><span class="step">01</span><h2>Add your video</h2></div>
+        <span class="muted">Upload a file or provide a direct video URL</span>
+      </div>
 
-  <div class="option">
-    <h3>📁 Upload Video</h3>
-    <input type="file" id="videoFile"
-      accept="video/*">
-    <small>Select a video from your device.</small>
-  </div>
+      <label class="dropzone" id="dropzone" for="videoFile">
+        <span class="upload-icon">↑</span>
+        <strong>Choose a video to upload</strong>
+        <span class="muted">MP4, MOV, WEBM and other browser-supported video formats</span>
+        <span class="choose-btn">Browse files</span>
+        <input type="file" id="videoFile" accept="video/*">
+      </label>
+      <div class="file-card hidden" id="fileCard">
+        <div class="file-symbol">▶</div>
+        <div class="file-info"><strong id="fileName">Video selected</strong><span id="fileMeta" class="muted"></span></div>
+        <button class="remove-btn" id="removeFile" type="button" aria-label="Remove video">✕</button>
+      </div>
 
-  <div class="option">
-    <h3>🔗 Paste Video Link</h3>
-    <input type="url" id="videoLink"
-      placeholder="Paste your video URL here">
-  </div>
+      <div class="or-divider"><span>OR</span></div>
+      <label class="field-label" for="videoLink">Paste a direct video link</label>
+      <input class="url-input" type="url" id="videoLink" placeholder="https://example.com/video.mp4" autocomplete="url">
 
-  <div class="option">
-    <h3>🌍 Original Language</h3>
-    <p>Automatic Language Detection</p>
+      <div class="notice"><span>ⓘ</span><p>For online videos, use a direct video-file URL that you own or have permission to process. Some streaming and social-media links cannot be imported.</p></div>
 
-    <h3>🎯 Translate Into</h3>
-    <input type="text" value="Tamil - Modern Tamil" disabled>
-  </div>
+      <div class="section-heading output-heading">
+        <div><span class="step">02</span><h2>Translation settings</h2></div>
+      </div>
+      <div class="settings-grid">
+        <div class="setting-card"><span class="setting-icon">◎</span><div><small>Source language</small><strong>English · Auto detect</strong></div></div>
+        <div class="setting-card"><span class="setting-icon">文</span><div><small>Output language</small><strong>Modern Tamil only</strong></div></div>
+      </div>
+      <div class="feature-list">
+        <div><span>✓</span> Natural, conversational Tamil translation</div>
+        <div><span>✓</span> Tamil AI voice dubbing</div>
+        <div><span>✓</span> Tamil subtitles</div>
+        <div><span>✓</span> Preserve original background music where possible</div>
+      </div>
 
-  <div class="option">
-    <h3>🎙 Translation Output</h3>
-    <p>✓ Modern Tamil AI Voice</p>
-    <p>✓ Modern Tamil Subtitles</p>
-    <p>✓ Online Video Playback</p>
-    <p>✓ Download Translated Video</p>
-  </div>
+      <button class="translate-btn" id="translateBtn" type="button"><span>✦</span> Translate into Modern Tamil</button>
+      <p class="fine-print">Long videos are intended to be processed in smaller sections. Actual duration and file-size limits depend on the connected processing service.</p>
 
-  <button onclick="startTranslation()">
-    Translate Video
-  </button>
+      <section class="progress-panel hidden" id="progressPanel" aria-live="polite">
+        <div class="progress-top"><strong id="statusTitle">Preparing your video…</strong><span id="progressPercent">0%</span></div>
+        <div class="progress-track"><div id="progressBar"></div></div>
+        <p id="statusMessage" class="muted">Connecting to the translation service.</p>
+        <a id="downloadLink" class="download-btn hidden" href="#" target="_blank" rel="noopener">Download Tamil video</a>
+        <a id="subtitleLink" class="subtitle-link hidden" href="#" target="_blank" rel="noopener">Download Tamil subtitles</a>
+      </section>
+      <div class="error-panel hidden" id="errorPanel" role="alert"></div>
+    </section>
 
-  <div id="message" class="output hidden"></div>
-
-</div>
-
-<script src="script.js"></script>
+    <footer><span>✝ JESUS TRANSLATOR</span><span>Made to make videos easier to understand.</span></footer>
+  </main>
+  <script src="script.js"></script>
 </body>
 </html>
